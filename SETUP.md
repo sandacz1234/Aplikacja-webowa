@@ -31,7 +31,7 @@ Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy
    supabase functions deploy recognize-flashcards
    ```
 
-Zdjęcie jest wysyłane z przeglądarki do funkcji Supabase, a następnie do Google Gemini. Model odczytuje słówka, dopasowuje pary i tłumaczy je na angielski. Użytkownik zawsze może poprawić lub usunąć wynik przed zapisaniem fiszek. Klucz Gemini ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki.
+Zdjęcie jest wysyłane z przeglądarki do funkcji Supabase, a następnie do Google Gemini. W oknie importu wybierz polski, angielski lub oba języki: przy jednym AI tłumaczy słówka, a przy obu dopasowuje istniejące pary niezależnie od kolejności, np. `today-dzisiaj` i `dzisiaj-today`. Użytkownik zawsze może poprawić lub usunąć wynik przed zapisaniem fiszek. Klucz Gemini ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki.
 
 Dotychczasowy Google Cloud Vision może pozostać skonfigurowany jako awaryjny tryb OCR, gdy nie ustawiono klucza Gemini. W tym trybie aplikacja odczytuje tekst ze zdjęcia, ale nie generuje tłumaczeń.
 

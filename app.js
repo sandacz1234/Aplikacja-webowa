@@ -2066,14 +2066,15 @@ async function preparePhoto(file) {
   }
 }
 
-function parseRecognizedPairs(text) {
+function parseRecognizedPairs(text, hasBothLanguages = false) {
   const lines = text.split(/\r?\n/u)
     .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/u, '').trim())
     .filter(Boolean);
   const pairs = [];
   const unpaired = [];
   for (const line of lines) {
-    const columns = line.split(/\t+|\s{2,}|\s+[-–—:;|]\s+/u).map((part) => part.trim()).filter(Boolean);
+    const separators = hasBothLanguages ? /\t+|\s{2,}|\s*[-–—:;|]\s*/u : /\t+|\s{2,}|\s+[-–—:;|]\s+/u;
+    const columns = line.split(separators).map((part) => part.trim()).filter(Boolean);
     if (columns.length >= 2) pairs.push([columns[0], columns.slice(1).join(' ')]);
     else unpaired.push(line);
   }
@@ -2097,10 +2098,20 @@ function addPhotoPair(front = '', back = '') {
   $('#photo-pairs').append(row);
 }
 
+function getSelectedPhotoLanguages() {
+  return [...document.querySelectorAll('input[name="photo-language"]:checked')]
+    .map((input) => input.value);
+}
+
 async function recognizePhoto() {
   const file = $('#photo-file').files[0];
   if (!file) {
     setPhotoStatus('Najpierw wybierz zdjęcie kartki.', true);
+    return;
+  }
+  const languages = getSelectedPhotoLanguages();
+  if (!languages.length) {
+    setPhotoStatus('Zaznacz przynajmniej jeden język widoczny na zdjęciu.', true);
     return;
   }
   if (!supabaseClient || !currentUser) {
@@ -2109,13 +2120,15 @@ async function recognizePhoto() {
   }
   const button = $('#recognize-photo');
   setBusy(button, true, 'Rozpoznaję…');
+  $('#photo-loading').classList.remove('hidden');
+  $('#photo-loading').setAttribute('aria-hidden', 'false');
   setPhotoStatus('Przygotowuję zdjęcie. AI odczytuje słówka i tworzy tłumaczenia…');
   $('#photo-preview').classList.add('hidden');
   $('#save-photo-cards').classList.add('hidden');
   try {
     const image = await preparePhoto(file);
     const { data: result, error } = await supabaseClient.functions.invoke('recognize-flashcards', {
-      body: { image, firstLanguage: $('#photo-first-language').value }
+      body: { image, languages }
     });
     if (error) {
       let details = error.message;
@@ -2147,9 +2160,19 @@ async function recognizePhoto() {
         .slice(0, 100);
       if (!pairs.length) throw new Error('AI nie znalazło czytelnych słówek. Spróbuj wyraźniejszego zdjęcia.');
     } else if (typeof result.text === 'string') {
-      pairs = parseRecognizedPairs(result.text);
-      if ($('#photo-first-language').value === 'english') {
-        pairs = pairs.map(([first, second]) => [second, first]);
+      if (result.mode === 'ocr' && languages.length === 1) {
+        const words = result.text.split(/\r?\n/u)
+          .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/u, '').trim())
+          .filter(Boolean)
+          .slice(0, 100);
+        pairs = words.map((word) => languages[0] === 'english' ? ['', word] : [word, '']);
+      } else {
+        pairs = parseRecognizedPairs(result.text, languages.length === 2);
+        if (languages.length === 1 && languages[0] === 'english') {
+          pairs = pairs.map(([first, second]) => [second, first]);
+        } else if (languages.length === 2 && $('#photo-pair-order').value === 'english') {
+          pairs = pairs.map(([first, second]) => [second, first]);
+        }
       }
     } else {
       throw new Error('Usługa nie zwróciła prawidłowych fiszek.');
@@ -2164,13 +2187,16 @@ async function recognizePhoto() {
       $('#photo-deck-name').value = filename.slice(0, 50) || 'Nowe słówka';
     }
     const recognizedMode = result.mode === 'ocr' ? 'Tryb OCR: ' : 'AI: ';
+    const ocrNeedsTranslation = result.mode === 'ocr' && languages.length === 1;
     setPhotoStatus(pairs.length
-      ? `${recognizedMode}przygotowano ${pairs.length} ${pluralize(pairs.length, 'fiszkę', 'fiszki', 'fiszek')}. Sprawdź i popraw wynik przed zapisem.`
+      ? `${recognizedMode}odczytano ${pairs.length} ${pluralize(pairs.length, 'słówko', 'słówka', 'słówek')}${ocrNeedsTranslation ? '. OCR nie tłumaczy — uzupełnij puste strony fiszek.' : '. Sprawdź i popraw wynik przed zapisem.'}`
       : 'Odczytano tekst, ale nie udało się automatycznie rozdzielić go na pary. Uzupełnij wiersze ręcznie.');
   } catch (error) {
     console.error('Nie udało się rozpoznać zdjęcia:', error);
     setPhotoStatus(getErrorMessage(error), true);
   } finally {
+    $('#photo-loading').classList.add('hidden');
+    $('#photo-loading').setAttribute('aria-hidden', 'true');
     setBusy(button, false);
   }
 }

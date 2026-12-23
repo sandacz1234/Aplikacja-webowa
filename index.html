@@ -330,11 +330,23 @@
         <img id="photo-image" alt="Podgląd wybranego zdjęcia słówek">
         <p>Upewnij się, że słówka są ostre, dobrze oświetlone i mieszczą się w kadrze.</p>
       </div>
-      <label for="photo-first-language">Główny język słówek na zdjęciu</label>
-      <select id="photo-first-language"><option value="polish">Polski</option><option value="english">Angielski</option></select>
+      <fieldset class="photo-language-group">
+        <legend>Języki na zdjęciu</legend>
+        <p class="form-tip">Zaznacz jeden język, aby przetłumaczyć słówka, albo oba, aby dopasować istniejące pary w dowolnej kolejności, np. „today - dzisiaj”.</p>
+        <div class="photo-language-options">
+          <label><input type="checkbox" name="photo-language" value="polish" checked> Polski</label>
+          <label><input type="checkbox" name="photo-language" value="english" checked> Angielski</label>
+        </div>
+      </fieldset>
+      <label for="photo-pair-order">Kolejność par (awaryjny tryb OCR)</label>
+      <select id="photo-pair-order"><option value="english">Angielski jako pierwszy</option><option value="polish">Polski jako pierwszy</option></select>
       <label for="photo-deck-name" id="photo-deck-name-label">Nazwa nowej talii</label>
       <input id="photo-deck-name" maxlength="50" placeholder="np. Angielski — nowe słówka">
       <button class="button button-primary auth-submit" id="recognize-photo" type="button">✦ Odczytaj i przetłumacz z AI</button>
+      <div id="photo-loading" class="photo-loading hidden" aria-hidden="true">
+        <div class="photo-loading-art" aria-hidden="true"><span class="photo-loading-card">A</span><span class="photo-loading-spark">✦</span><span class="photo-loading-card">文</span></div>
+        <div><strong>AI tworzy Twoje fiszki</strong><p>Odczytuje słówka i dopasowuje tłumaczenia. To może chwilę potrwać.</p></div>
+      </div>
       <p id="photo-status" class="photo-status" role="status" aria-live="polite"></p>
       <div id="photo-preview" class="photo-preview hidden">
         <div class="photo-preview-heading"><strong>Sprawdź i popraw rozpoznane fiszki</strong><button class="button button-light" type="button" id="add-photo-row">＋ Dodaj wiersz</button></div>
