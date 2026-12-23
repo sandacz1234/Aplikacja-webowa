@@ -530,9 +530,26 @@ let answerVisible = false;
 let learnedToday = 0;
 let learnedDate = null;
 let toastTimeout;
+let studyProgress = {};
+let studyHistory = [];
 
 const $ = (selector) => document.querySelector(selector);
 const homeView = $('#home-view');
+
+function readJsonStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStudyData() {
+  if (!currentUser) return;
+  localStorage.setItem(`fiszki-sr-progress:${currentUser.id}`, JSON.stringify(studyProgress));
+  localStorage.setItem(`fiszki-study-history:${currentUser.id}`, JSON.stringify(studyHistory.slice(-365)));
+}
 const deckView = $('#deck-view');
 const studyView = $('#study-view');
 const testView = $('#test-view');
@@ -780,6 +797,10 @@ async function activateUser(user) {
   const dateKey = `fiszki-learned-date:${user.id}`;
   learnedToday = Number(localStorage.getItem(statsKey)) || 0;
   learnedDate = localStorage.getItem(dateKey);
+  if (currentUser) {
+    studyProgress = readJsonStorage(`fiszki-sr-progress:${currentUser.id}`, {});
+    studyHistory = readJsonStorage(`fiszki-study-history:${currentUser.id}`, []);
+  }
   setAuthStatus('');
   authScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
@@ -881,12 +902,69 @@ function updateDate() {
   }
 }
 
+function localDateString(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function getStudyStreak() {
+  if (!studyHistory.length) return 0;
+  const studied = new Set(studyHistory);
+  const cursor = new Date();
+  let streak = 0;
+  if (!studied.has(localDateString(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (studied.has(localDateString(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function getDeckStudyLabel(deck) {
+  if (!deck.cards.length) return '＋ Dodaj fiszki';
+  const dueCount = deck.cards.filter((card) => {
+    const progress = studyProgress[card.id];
+    return !progress || !progress.dueAt || progress.dueAt <= Date.now();
+  }).length;
+  const mastered = deck.cards.filter((card) => (studyProgress[card.id]?.box || 0) >= 5).length;
+  if (dueCount) return `✳ ${dueCount} do powtórki`;
+  if (mastered) return `✓ ${mastered} opanowanych`;
+  return '↻ Zaplanowane';
+}
+
+function recordStudyDay() {
+  const today = localDateString();
+  if (!studyHistory.includes(today)) studyHistory.push(today);
+  saveStudyData();
+}
+
 function renderHome() {
   const grid = $('#deck-grid');
   const totalCards = data.decks.reduce((sum, deck) => sum + deck.cards.length, 0);
+  const now = Date.now();
+  const dueCards = data.decks.flatMap((deck) => deck.cards).filter((card) => {
+    const progress = studyProgress[card.id];
+    return !progress || !progress.dueAt || progress.dueAt <= now;
+  });
+  const progressValues = data.decks.flatMap((deck) => deck.cards)
+    .map((card) => studyProgress[card.id]?.box || 0);
+  const masteryPercent = progressValues.length
+    ? Math.round(progressValues.reduce((sum, box) => sum + Math.min(box, 5), 0) / (progressValues.length * 5) * 100)
+    : 0;
+  const streak = getStudyStreak();
   $('#deck-count').textContent = data.decks.length;
   $('#card-count').textContent = totalCards;
   $('#learned-count').textContent = learnedToday;
+  $('#due-count').textContent = dueCards.length;
+  $('#streak-count').textContent = streak;
+  $('#mastery-percent').textContent = `${masteryPercent}%`;
+  $('#daily-plan-title').textContent = dueCards.length
+    ? `Masz ${dueCards.length} ${pluralize(dueCards.length, 'fiszkę', 'fiszki', 'fiszek')} do powtórki`
+    : 'Dzisiejsza powtórka jest zakończona';
+  $('#daily-plan-copy').textContent = dueCards.length
+    ? 'System dobierze fiszki według ich poziomu opanowania i terminu powtórki.'
+    : 'Wróć jutro — nowe terminy pojawią się automatycznie.';
+  $('#start-due-study').disabled = dueCards.length === 0;
+  $('#start-due-study').style.opacity = dueCards.length ? '1' : '.55';
   $('#deck-heading-count').textContent = data.decks.length ? `(${data.decks.length})` : '';
   grid.innerHTML = data.decks.map((deck) => `
     <article class="deck-card" data-deck-id="${escapeHtml(deck.id)}" tabindex="0" role="button" aria-label="Otwórz talię ${escapeHtml(deck.name)}">
@@ -902,7 +980,7 @@ function renderHome() {
       </div>
       <h3>${escapeHtml(deck.name)}</h3>
       <p class="deck-card-description">${escapeHtml(deck.description || deck.category)}</p>
-      <div class="deck-card-footer"><span>${deck.cards.length} ${pluralize(deck.cards.length, 'fiszkę', 'fiszki', 'fiszek')}</span><span>${deck.cards.length ? '✳ Gotowa do nauki' : '＋ Dodaj fiszki'}</span></div>
+      <div class="deck-card-footer"><span>${deck.cards.length} ${pluralize(deck.cards.length, 'fiszkę', 'fiszki', 'fiszek')}</span><span>${getDeckStudyLabel(deck)}</span></div>
     </article>
   `).join('');
   $('#empty-state').classList.toggle('hidden', data.decks.length > 0);
@@ -1373,13 +1451,29 @@ function renderStudyOptions() {
   $('#start-study').style.opacity = decksWithCards.length ? '1' : '.55';
 }
 
-function startStudy() {
+function startStudy(dueOnly = false) {
+  dueOnly = dueOnly === true;
   const deck = data.decks.find((item) => item.id === $('#study-deck-select').value);
-  if (!deck || !deck.cards.length) {
+  if (dueOnly) {
+    const dueDeck = data.decks.find((item) => item.cards.some((card) => {
+      const progress = studyProgress[card.id];
+      return !progress || !progress.dueAt || progress.dueAt <= Date.now();
+    }));
+    if (dueDeck) $('#study-deck-select').value = dueDeck.id;
+  }
+  const selectedDeck = data.decks.find((item) => item.id === $('#study-deck-select').value);
+  const targetDeck = dueOnly ? selectedDeck : deck;
+  if (!targetDeck || !targetDeck.cards.length) {
     showToast('Dodaj fiszki do talii, zanim zaczniesz naukę.');
     return;
   }
-  studyCards = [...deck.cards];
+  studyCards = [...targetDeck.cards];
+  if (dueOnly) {
+    studyCards = studyCards.filter((card) => {
+      const progress = studyProgress[card.id];
+      return !progress || !progress.dueAt || progress.dueAt <= Date.now();
+    });
+  }
   if ($('#shuffle-checkbox').checked) {
     for (let i = studyCards.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -1390,7 +1484,7 @@ function startStudy() {
   $('#study-setup').classList.add('hidden');
   $('#study-complete').classList.add('hidden');
   $('#study-session').classList.remove('hidden');
-  $('#study-deck-name').textContent = deck.name;
+  $('#study-deck-name').textContent = targetDeck.name;
   renderStudyCard();
 }
 
@@ -1406,6 +1500,7 @@ function renderStudyCard() {
   $('#study-previous').disabled = studyIndex === 0;
   $('#study-previous').style.opacity = studyIndex === 0 ? '.5' : '1';
   $('#study-next').textContent = studyIndex === studyCards.length - 1 ? 'Zakończ →' : 'Następna →';
+  $('#sr-controls').classList.add('hidden');
 }
 
 function flipCard() {
@@ -1427,7 +1522,36 @@ function flipCard() {
       localStorage.setItem(`fiszki-learned-today:${currentUser.id}`, String(learnedToday));
     }
     $('#learned-count').textContent = learnedToday;
+    recordStudyDay();
+    $('#sr-controls').classList.remove('hidden');
   }
+}
+
+function rateStudyCard(rating) {
+  const card = studyCards[studyIndex];
+  if (!card || !answerVisible) return;
+  const previous = studyProgress[card.id] || { box: 0, reviews: 0 };
+  let box = previous.box || 0;
+  if (rating === 'again') box = 1;
+  if (rating === 'hard') box = Math.max(1, box);
+  if (rating === 'good') box = Math.min(5, box + 1);
+
+  const intervalsDays = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
+  const delay = rating === 'again'
+    ? 10 * 60 * 1000
+    : rating === 'hard'
+      ? 24 * 60 * 60 * 1000
+      : (intervalsDays[box] || 30) * 24 * 60 * 60 * 1000;
+  studyProgress[card.id] = {
+    box,
+    reviews: (previous.reviews || 0) + 1,
+    dueAt: Date.now() + delay,
+    lastReviewedAt: Date.now()
+  };
+  saveStudyData();
+  const labels = { again: 'Powtórzę tę fiszkę za 10 minut', hard: 'Ta fiszka wróci jutro', good: 'Przesunięto termin kolejnej powtórki' };
+  showToast(labels[rating]);
+  nextStudyCard();
 }
 
 function nextStudyCard() {
@@ -2074,6 +2198,14 @@ document.querySelectorAll('[data-close]').forEach((button) => {
 $('#start-study').addEventListener('click', startStudy);
 $('#flashcard').addEventListener('click', flipCard);
 $('#study-next').addEventListener('click', nextStudyCard);
+document.querySelectorAll('[data-sr-rating]').forEach((button) => {
+  button.addEventListener('click', () => rateStudyCard(button.dataset.srRating));
+});
+$('#start-due-study').addEventListener('click', () => {
+  renderStudyOptions();
+  showStudySetup();
+  startStudy(true);
+});
 $('#study-previous').addEventListener('click', () => {
   if (studyIndex > 0) {
     studyIndex -= 1;

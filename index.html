@@ -90,6 +90,20 @@
           <div class="stat-card"><span class="stat-icon mint">▤</span><div><strong id="deck-count">0</strong><span>Twoje talie</span></div></div>
           <div class="stat-card"><span class="stat-icon peach">▱</span><div><strong id="card-count">0</strong><span>Wszystkie fiszki</span></div></div>
           <div class="stat-card"><span class="stat-icon lilac">✳</span><div><strong id="learned-count">0</strong><span>Powtórzone dzisiaj</span></div></div>
+          <div class="stat-card"><span class="stat-icon blue">◷</span><div><strong id="due-count">0</strong><span>Do powtórki dziś</span></div></div>
+          <div class="stat-card"><span class="stat-icon yellow">◆</span><div><strong id="streak-count">0</strong><span>Dni z rzędu</span></div></div>
+        </div>
+        <div class="daily-plan" id="daily-plan">
+          <div class="daily-plan-copy">
+            <p class="eyebrow">TWÓJ PLAN NA DZISIAJ</p>
+            <h3><span id="daily-plan-title">Jeszcze przed Tobą spokojna powtórka</span></h3>
+            <p id="daily-plan-copy">System dobierze fiszki według ich poziomu opanowania i terminu powtórki.</p>
+          </div>
+          <div class="daily-plan-progress" aria-label="Postęp opanowania">
+            <strong id="mastery-percent">0%</strong>
+            <span>opanowania</span>
+          </div>
+          <button class="button button-primary" id="start-due-study" type="button">Powtórz teraz <span>→</span></button>
         </div>
 
         <div class="section-heading">
@@ -153,6 +167,11 @@
           <div class="study-controls">
             <button class="button button-light" id="study-previous">← Poprzednia</button>
             <button class="button button-primary" id="study-next">Następna →</button>
+          </div>
+          <div class="sr-controls hidden" id="sr-controls" aria-label="Ocena odpowiedzi">
+            <button class="sr-button again" type="button" data-sr-rating="again">Powtórz</button>
+            <button class="sr-button hard" type="button" data-sr-rating="hard">Trudne</button>
+            <button class="sr-button good" type="button" data-sr-rating="good">Znam</button>
           </div>
           <p class="keyboard-hint">Możesz też użyć klawiszy ← → i spacji</p>
         </div>
