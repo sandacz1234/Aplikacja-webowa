@@ -1,6 +1,6 @@
 # Konfiguracja fiszek online
 
-Aplikacja używa Supabase do logowania i przechowywania osobnych talii każdego użytkownika. Zdjęcia wybrane do rozpoznania są przesyłane do Google Cloud Vision przez zabezpieczoną funkcję Supabase; klucz Google nie trafia do przeglądarki.
+Aplikacja może działać lokalnie bez konta. Supabase jest potrzebny do logowania i synchronizacji talii, a Google Gemini do automatycznego odczytu i tłumaczenia słówek ze zdjęcia. Klucz Google jest przechowywany jako sekret funkcji Supabase i nigdy nie trafia do przeglądarki.
 
 ## 1. Utwórz bazę i klucze Supabase
 
@@ -9,7 +9,7 @@ Aplikacja używa Supabase do logowania i przechowywania osobnych talii każdego 
 3. W ustawieniach API skopiuj adres projektu oraz klucz publiczny `anon`/`publishable`. **Nie umieszczaj klucza `service_role` w aplikacji.**
 4. W repozytorium GitHub włącz **Settings → Pages → Build and deployment → Source: GitHub Actions**. To jednorazowe ustawienie właściciela repozytorium.
 5. Aby włączyć logowanie i konta, dodaj zmienne Actions `SUPABASE_URL` i `SUPABASE_ANON_KEY`, a następnie wypchnij zmiany na `main` lub `master`. Bez zmiennych każdy może otworzyć publiczną stronę, ale logowanie i tworzenie kont pozostaną wyłączone do czasu konfiguracji Supabase.
-5. W ustawieniach Supabase Auth → URL Configuration dodaj publiczny adres GitHub Pages. Jeżeli włączyłeś potwierdzanie e-maili, użytkownicy potwierdzą konto przed pierwszym logowaniem.
+6. W ustawieniach Supabase Auth → URL Configuration dodaj publiczny adres GitHub Pages. Jeżeli włączyłeś potwierdzanie e-maili, użytkownicy potwierdzą konto przed pierwszym logowaniem.
 
 Adres Supabase i klucz publiczny są częścią publicznej konfiguracji strony — jest to oczekiwane dla aplikacji przeglądarkowej. Nie są kluczami administracyjnymi; prywatność danych zapewniają polityki RLS uruchamiane przez skrypt SQL.
 Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy pierwszym logowaniu możesz świadomie przenieść je na konto. Aplikacja nie przenosi ich bez potwierdzenia, ponieważ wcześniej nie były przypisane do użytkownika.
@@ -34,6 +34,8 @@ Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy
 Zdjęcie jest wysyłane z przeglądarki do funkcji Supabase, a następnie do Google Gemini. Model odczytuje słówka, dopasowuje pary i tłumaczy je na angielski. Użytkownik zawsze może poprawić lub usunąć wynik przed zapisaniem fiszek. Klucz Gemini ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki.
 
 Dotychczasowy Google Cloud Vision może pozostać skonfigurowany jako awaryjny tryb OCR, gdy nie ustawiono klucza Gemini. W tym trybie aplikacja odczytuje tekst ze zdjęcia, ale nie generuje tłumaczeń.
+
+Jeżeli nie masz dostępu do ustawień Supabase lub klucza Gemini, wybierz na ekranie startowym **Zacznij bez konta**. Talie i fiszki będą działać oraz zapisywać się na bieżącym urządzeniu; automatyczne rozpoznawanie zdjęć i synchronizacja będą niedostępne do czasu konfiguracji przez właściciela aplikacji.
 
 ## Dane i limity
 

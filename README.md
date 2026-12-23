@@ -17,7 +17,7 @@ Po włączeniu GitHub Pages strona będzie dostępna pod adresem:https://sandacz
 5. W **Supabase → Authentication → URL Configuration** dodaj adres GitHub Pages jako **Site URL** i do **Redirect URLs**.
 6. Wypchnij zmiany na `main` lub `master`. Adres strony znajdziesz w **Settings → Pages**.
 
-`config.js` w repozytorium jest pustym szablonem. Workflow tworzy właściwą konfigurację w artefakcie wdrożeniowym ze zmiennych repozytorium. Bez tych zmiennych strona nadal się publikuje i wyświetla ekran logowania, ale logowanie i tworzenie kont będą dostępne dopiero po jednorazowej konfiguracji Supabase przez właściciela. Użytkownicy nie wpisują własnych danych Supabase. Nie umieszczaj w aplikacji ani zmiennych GitHub Actions klucza `service_role` ani prywatnego klucza Google Gemini/Vision. Publiczny klucz Supabase jest przeznaczony do aplikacji przeglądarkowej; dostęp do danych ograniczają polityki RLS.
+`config.js` w repozytorium jest pustym szablonem. Workflow tworzy właściwą konfigurację w artefakcie wdrożeniowym ze zmiennych repozytorium. Bez tych zmiennych użytkownik może skorzystać z trybu offline; logowanie i synchronizacja wymagają jednorazowej konfiguracji Supabase przez właściciela. Automatyczne tworzenie fiszek ze zdjęcia wymaga też wdrożonej funkcji i sekretu Gemini. Użytkownicy nie wpisują własnych danych Supabase. Nie umieszczaj w aplikacji ani zmiennych GitHub Actions klucza `service_role` ani prywatnego klucza Google Gemini/Vision. Publiczny klucz Supabase jest przeznaczony do aplikacji przeglądarkowej; dostęp do danych ograniczają polityki RLS.
 
 ## Fiszki ze zdjęcia z pomocą AI
 

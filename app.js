@@ -517,6 +517,7 @@ ENGLISH_TENSES.forEach((tense) => {
 let data = { decks: [] };
 let supabaseClient = null;
 let currentUser = null;
+let localMode = false;
 let activatingUserId = null;
 let photoTargetDeckId = null;
 let photoPreviewUrl = null;
@@ -533,9 +534,9 @@ let learnedDate = null;
 let toastTimeout;
 let studyProgress = {};
 let studyHistory = [];
-
 const $ = (selector) => document.querySelector(selector);
 const homeView = $('#home-view');
+const LOCAL_DATA_KEY = 'fiszki-app-data-v1';
 
 function readJsonStorage(key, fallback) {
   try {
@@ -547,9 +548,10 @@ function readJsonStorage(key, fallback) {
 }
 
 function saveStudyData() {
-  if (!currentUser) return;
-  localStorage.setItem(`fiszki-sr-progress:${currentUser.id}`, JSON.stringify(studyProgress));
-  localStorage.setItem(`fiszki-study-history:${currentUser.id}`, JSON.stringify(studyHistory.slice(-365)));
+  const storageId = localMode ? 'local' : currentUser && currentUser.id;
+  if (!storageId) return;
+  localStorage.setItem(`fiszki-sr-progress:${storageId}`, JSON.stringify(studyProgress));
+  localStorage.setItem(`fiszki-study-history:${storageId}`, JSON.stringify(studyHistory.slice(-365)));
 }
 const deckView = $('#deck-view');
 const studyView = $('#study-view');
@@ -698,6 +700,7 @@ async function offerLegacyDeckImport(user) {
 }
 
 async function persistDeck(deck) {
+  if (localMode) return true;
   if (!supabaseClient || !currentUser) {
     showToast('Zaloguj się, aby zapisać talię.');
     return false;
@@ -719,6 +722,7 @@ async function persistDeck(deck) {
 }
 
 async function persistCard(deckId, card) {
+  if (localMode) return true;
   if (!supabaseClient || !currentUser) {
     showToast('Zaloguj się, aby zapisać fiszkę.');
     return false;
@@ -739,6 +743,7 @@ async function persistCard(deckId, card) {
 }
 
 async function deleteCloudRecord(table, id, label) {
+  if (localMode) return true;
   if (!supabaseClient || !currentUser) {
     showToast('Sesja wygasła. Zaloguj się ponownie.');
     return false;
@@ -773,6 +778,7 @@ async function rollbackCloudRows(table, ids, label) {
 async function activateUser(user) {
   if (!user || (currentUser && currentUser.id === user.id && !appShell.classList.contains('hidden'))
     || activatingUserId === user.id) return;
+  localMode = false;
   activatingUserId = user.id;
   currentUser = user;
   setAuthStatus('Wczytuję Twoje talie…');
@@ -793,6 +799,8 @@ async function activateUser(user) {
   activatingUserId = null;
   const userEmail = user.email || '';
   $('#user-email').textContent = userEmail;
+  $('#offline-indicator').classList.add('hidden');
+  $('#sign-out-button').textContent = '↪ Wyloguj się';
   $('#sign-out-avatar').textContent = userEmail.slice(0, 1).toUpperCase() || 'U';
   const statsKey = `fiszki-learned-today:${user.id}`;
   const dateKey = `fiszki-learned-date:${user.id}`;
@@ -810,16 +818,76 @@ async function activateUser(user) {
   showView('home');
 }
 
+function saveLocalData() {
+  try {
+    localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
+    return true;
+  } catch (error) {
+    console.error('Nie udało się zapisać danych lokalnych:', error);
+    showToast('Brak miejsca na zapis w tej przeglądarce. Eksportuj talie jako JSON.');
+    return false;
+  }
+}
+
+function activateLocalMode() {
+  let stored;
+  try {
+    const raw = localStorage.getItem(LOCAL_DATA_KEY);
+    stored = raw ? JSON.parse(raw) : { decks: [] };
+  } catch (error) {
+    console.error('Nie udało się odczytać talii z tej przeglądarki:', error);
+    setAuthStatus('Nie mogę odczytać zapisanych talii. Nie zmieniłem ani nie nadpisałem danych.', true);
+    return;
+  }
+  const storedDecks = Array.isArray(stored) ? stored : stored && stored.decks;
+  if (!Array.isArray(storedDecks) || !storedDecks.every(isValidDeck)) {
+    setAuthStatus('Zapisane talie mają nieprawidłowy format. Nie nadpisałem danych.', true);
+    return;
+  }
+
+  data = {
+    decks: storedDecks.map((deck) => ({
+      id: typeof deck.id === 'string' && deck.id ? deck.id : makeId(),
+      name: deck.name.trim(),
+      description: typeof deck.description === 'string' ? deck.description : '',
+      category: CATEGORY_ICONS[deck.category] ? deck.category : 'Inne',
+      color: COLOR_CLASSES.includes(deck.color) ? deck.color : 'mint',
+      cards: deck.cards.map((card) => ({
+        id: typeof card.id === 'string' && card.id ? card.id : makeId(),
+        front: card.front.trim(),
+        back: card.back.trim()
+      }))
+    }))
+  };
+  localMode = true;
+  currentUser = null;
+  learnedToday = Number(localStorage.getItem('fiszki-learned-today:local')) || 0;
+  learnedDate = localStorage.getItem('fiszki-learned-date:local');
+  studyProgress = readJsonStorage('fiszki-sr-progress:local', {});
+  studyHistory = readJsonStorage('fiszki-study-history:local', []);
+  $('#user-email').textContent = 'Tryb offline';
+  $('#offline-indicator').classList.remove('hidden');
+  $('#sign-out-button').textContent = '← Wróć do startu';
+  $('#sign-out-avatar').textContent = 'L';
+  authScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  updateDate();
+  renderHome();
+  showView('home');
+}
+
 async function initializeSupabase() {
   const config = window.FLASHCARDS_CONFIG;
   if (!config || !config.supabaseUrl || !config.supabaseAnonKey) {
     $('#auth-form').classList.add('hidden');
-    setAuthStatus('Aplikacja nie została jeszcze połączona przez jej właściciela. Spróbuj ponownie później.', true);
+    $('#offline-access').classList.remove('hidden');
+    setAuthStatus('Konta online nie są skonfigurowane. Możesz zacząć od razu bez konta.', false);
     return;
   }
   if (!window.supabase) {
     setAuthStatus('Nie udało się połączyć z biblioteką Supabase. Sprawdź połączenie z internetem i odśwież stronę.', true);
     $('#auth-form').classList.add('hidden');
+    $('#offline-access').classList.remove('hidden');
     return;
   }
   $('#auth-form').classList.remove('hidden');
@@ -828,10 +896,12 @@ async function initializeSupabase() {
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
         currentUser = null;
+        localMode = false;
         activatingUserId = null;
         data = { decks: [] };
         appShell.classList.add('hidden');
         authScreen.classList.remove('hidden');
+        $('#offline-indicator').classList.add('hidden');
       } else if (session?.user && event === 'SIGNED_IN') {
         setTimeout(() => activateUser(session.user), 0);
       }
@@ -844,6 +914,7 @@ async function initializeSupabase() {
     console.error('Nie udało się zainicjalizować Supabase:', error);
     supabaseClient = null;
     $('#auth-form').classList.add('hidden');
+    $('#offline-access').classList.remove('hidden');
     setAuthStatus(`Nie udało się połączyć z Supabase: ${getErrorMessage(error)}`, true);
   }
 }
@@ -896,9 +967,10 @@ function updateDate() {
   if (learnedDate !== today) {
     learnedToday = 0;
     learnedDate = today;
-    if (currentUser) {
-      localStorage.setItem(`fiszki-learned-date:${currentUser.id}`, today);
-      localStorage.setItem(`fiszki-learned-today:${currentUser.id}`, '0');
+    const storageId = localMode ? 'local' : currentUser && currentUser.id;
+    if (storageId) {
+      localStorage.setItem(`fiszki-learned-date:${storageId}`, today);
+      localStorage.setItem(`fiszki-learned-today:${storageId}`, '0');
     }
   }
 }
@@ -1373,10 +1445,11 @@ async function saveDeck(event) {
   } else {
     data.decks.unshift(deck);
   }
+  const locallySaved = !localMode || saveLocalData();
   $('#deck-dialog').close();
   renderHome();
   if (isEditing && activeDeckId === deck.id) openDeck(activeDeckId);
-  showToast(isEditing ? 'Zapisano zmiany w talii.' : 'Nowa talia jest gotowa!');
+  if (locallySaved) showToast(localMode ? 'Talia została zapisana na tym urządzeniu.' : isEditing ? 'Zapisano zmiany w talii.' : 'Nowa talia jest gotowa!');
   editingDeckId = null;
 }
 
@@ -1384,9 +1457,10 @@ async function deleteDeck(deck) {
   if (!window.confirm(`Usunąć talię „${deck.name}” wraz ze wszystkimi fiszkami?`)) return;
   if (!await deleteCloudRecord('decks', deck.id, 'talii')) return;
   data.decks = data.decks.filter((item) => item.id !== deck.id);
+  const locallySaved = !localMode || saveLocalData();
   if (activeDeckId === deck.id) activeDeckId = null;
   renderHome();
-  showToast('Talia została usunięta.');
+  if (locallySaved) showToast(localMode ? 'Talia została usunięta z tego urządzenia.' : 'Talia została usunięta.');
 }
 
 function openCardDialog(card = null) {
@@ -1424,10 +1498,11 @@ async function saveCard(event) {
   } else {
     deck.cards.push(card);
   }
+  const locallySaved = !localMode || saveLocalData();
   $('#card-dialog').close();
   renderHome();
   openDeck(deck.id);
-  showToast(isEditing ? 'Zapisano zmiany we fiszce.' : 'Fiszka została dodana.');
+  if (locallySaved) showToast(localMode ? 'Fiszka została zapisana na tym urządzeniu.' : isEditing ? 'Zapisano zmiany we fiszce.' : 'Fiszka została dodana.');
   editingCardId = null;
 }
 
@@ -1435,9 +1510,10 @@ async function deleteCard(deck, cardId) {
   if (!window.confirm('Czy na pewno chcesz usunąć tę fiszkę?')) return;
   if (!await deleteCloudRecord('cards', cardId, 'fiszki')) return;
   deck.cards = deck.cards.filter((card) => card.id !== cardId);
+  const locallySaved = !localMode || saveLocalData();
   renderHome();
   openDeck(deck.id);
-  showToast('Fiszka została usunięta.');
+  if (locallySaved) showToast(localMode ? 'Fiszka została usunięta z tego urządzenia.' : 'Fiszka została usunięta.');
 }
 
 function renderStudyOptions() {
@@ -1518,9 +1594,10 @@ function flipCard() {
       learnedToday = 0;
     }
     learnedToday += 1;
-    if (currentUser) {
-      localStorage.setItem(`fiszki-learned-date:${currentUser.id}`, today);
-      localStorage.setItem(`fiszki-learned-today:${currentUser.id}`, String(learnedToday));
+    const storageId = localMode ? 'local' : currentUser && currentUser.id;
+    if (storageId) {
+      localStorage.setItem(`fiszki-learned-date:${storageId}`, today);
+      localStorage.setItem(`fiszki-learned-today:${storageId}`, String(learnedToday));
     }
     $('#learned-count').textContent = learnedToday;
     recordStudyDay();
@@ -1862,27 +1939,32 @@ async function importData(file) {
         color: COLOR_CLASSES.includes(deck.color) ? deck.color : 'mint',
         cards: deck.cards.map((card) => ({ id: makeId(), front: card.front.trim(), back: card.back.trim() }))
       }));
-      if (!currentUser || !supabaseClient) {
+      if (!localMode && (!currentUser || !supabaseClient)) {
         showToast('Zaloguj się, zanim zaimportujesz talie.');
         return;
       }
-      const deckRows = safeDecks.map((deck) => ({
-        id: deck.id, user_id: currentUser.id, name: deck.name,
-        description: deck.description, category: deck.category, color: deck.color
-      }));
-      const cardRows = safeDecks.flatMap((deck) => deck.cards.map((card) => ({
-        id: card.id, user_id: currentUser.id, deck_id: deck.id, front: card.front, back: card.back
-      })));
-      try {
-        await upsertRowsInBatches('decks', deckRows);
-        await upsertRowsInBatches('cards', cardRows);
-      } catch (error) {
-        await rollbackCloudRows('decks', safeDecks.map((deck) => deck.id), 'częściowego importu');
-        throw error;
+      if (!localMode) {
+        const deckRows = safeDecks.map((deck) => ({
+          id: deck.id, user_id: currentUser.id, name: deck.name,
+          description: deck.description, category: deck.category, color: deck.color
+        }));
+        const cardRows = safeDecks.flatMap((deck) => deck.cards.map((card) => ({
+          id: card.id, user_id: currentUser.id, deck_id: deck.id, front: card.front, back: card.back
+        })));
+        try {
+          await upsertRowsInBatches('decks', deckRows);
+          await upsertRowsInBatches('cards', cardRows);
+        } catch (error) {
+          await rollbackCloudRows('decks', safeDecks.map((deck) => deck.id), 'częściowego importu');
+          throw error;
+        }
       }
       data.decks.push(...safeDecks);
+      const locallySaved = !localMode || saveLocalData();
       renderHome();
-      showToast(`Zaimportowano ${safeDecks.length} ${pluralize(safeDecks.length, 'talię', 'talie', 'talii')}.`);
+      if (locallySaved) showToast(localMode
+        ? `Zaimportowano talie na tym urządzeniu.`
+        : `Zaimportowano ${safeDecks.length} ${pluralize(safeDecks.length, 'talię', 'talie', 'talii')}.`);
     } catch (error) {
       console.error('Nie udało się zaimportować pliku:', error);
       showToast(`Nie udało się zaimportować pliku: ${getErrorMessage(error)}`);
@@ -1917,6 +1999,12 @@ function openPhotoDialog(deckId = null) {
     const deck = data.decks.find((item) => item.id === deckId);
     setPhotoStatus(deck ? `Rozpoznane fiszki zostaną dodane do talii „${deck.name}”.` : '');
   }
+  if (localMode) {
+    $('#photo-preview').classList.remove('hidden');
+    $('#save-photo-cards').classList.remove('hidden');
+    addPhotoPair();
+    setPhotoStatus('Tryb offline: możesz przepisać słówka ze zdjęcia, ale automatyczne AI wymaga konfiguracji online.');
+  }
   $('#photo-dialog').showModal();
 }
 
@@ -1937,9 +2025,13 @@ function previewSelectedPhoto() {
   photoPreviewUrl = URL.createObjectURL(file);
   $('#photo-image').src = photoPreviewUrl;
   $('#photo-image-preview').classList.remove('hidden');
-  $('#photo-preview').classList.add('hidden');
-  $('#save-photo-cards').classList.add('hidden');
-  setPhotoStatus('Zdjęcie jest gotowe. Odczytaj słówka i wygeneruj tłumaczenia.');
+  if (localMode) {
+    setPhotoStatus('Zdjęcie gotowe. Wpisz słówka w pola poniżej; automatyczne AI wymaga konfiguracji online.');
+  } else {
+    $('#photo-preview').classList.add('hidden');
+    $('#save-photo-cards').classList.add('hidden');
+    setPhotoStatus('Zdjęcie jest gotowe. Odczytaj słówka i wygeneruj tłumaczenia.');
+  }
 }
 
 async function preparePhoto(file) {
@@ -2012,7 +2104,7 @@ async function recognizePhoto() {
     return;
   }
   if (!supabaseClient || !currentUser) {
-    setPhotoStatus('Zaloguj się, aby użyć rozpoznawania zdjęć.', true);
+    setPhotoStatus('Automatyczne AI jest dostępne po skonfigurowaniu Supabase i klucza Google Gemini. W trybie offline możesz wpisać słówka ręcznie.', true);
     return;
   }
   const button = $('#recognize-photo');
@@ -2030,11 +2122,18 @@ async function recognizePhoto() {
       try {
         const response = error.context;
         if (response && typeof response.json === 'function') {
+          const status = response.status;
           const body = await response.json();
           if (body.error) details = body.error;
+          if (status === 404) {
+            details = 'Funkcja AI nie jest jeszcze wdrożona w Supabase. Właściciel aplikacji musi ją opublikować.';
+          }
         }
       } catch (parseError) {
         console.error('Nie udało się odczytać błędu rozpoznawania:', parseError);
+      }
+      if (/rozpoznawanie zdjęć nie jest jeszcze skonfigurowane/i.test(details)) {
+        details = 'AI nie jest jeszcze włączone. Właściciel aplikacji musi dodać klucz Google Gemini w Supabase i wdrożyć funkcję AI.';
       }
       throw new Error(details || 'Nie udało się rozpoznać zdjęcia.');
     }
@@ -2102,25 +2201,30 @@ async function savePhotoCards() {
   setBusy(button, true, 'Zapisywanie…');
   try {
     if (isNewDeck && !await persistDeck(deck)) return;
-    const cardRows = cards.map((card) => ({
-      id: card.id, user_id: currentUser.id, deck_id: deck.id, front: card.front, back: card.back
-    }));
-    try {
-      await upsertRowsInBatches('cards', cardRows);
-    } catch (error) {
-      if (isNewDeck) {
-        await rollbackCloudRows('decks', [deck.id], 'pustej talii po nieudanym zapisie');
-      } else {
-        await rollbackCloudRows('cards', cards.map((card) => card.id), 'częściowo zapisanych fiszek');
+    if (!localMode) {
+      const cardRows = cards.map((card) => ({
+        id: card.id, user_id: currentUser.id, deck_id: deck.id, front: card.front, back: card.back
+      }));
+      try {
+        await upsertRowsInBatches('cards', cardRows);
+      } catch (error) {
+        if (isNewDeck) {
+          await rollbackCloudRows('decks', [deck.id], 'pustej talii po nieudanym zapisie');
+        } else {
+          await rollbackCloudRows('cards', cards.map((card) => card.id), 'częściowo zapisanych fiszek');
+        }
+        throw error;
       }
-      throw error;
     }
     if (isNewDeck) data.decks.unshift(deck);
     deck.cards.push(...cards);
+    const locallySaved = !localMode || saveLocalData();
     $('#photo-dialog').close();
     renderHome();
     openDeck(deck.id);
-    showToast(`Dodano ${cards.length} ${pluralize(cards.length, 'fiszkę', 'fiszki', 'fiszek')}.`);
+    if (locallySaved) showToast(localMode
+      ? `Dodano fiszki na tym urządzeniu.`
+      : `Dodano ${cards.length} ${pluralize(cards.length, 'fiszkę', 'fiszki', 'fiszek')}.`);
   } catch (error) {
     console.error('Nie udało się zapisać fiszek ze zdjęcia:', error);
     setPhotoStatus(`Nie udało się zapisać fiszek: ${getErrorMessage(error)}`, true);
@@ -2157,6 +2261,8 @@ $('#auth-form').addEventListener('submit', async (event) => {
   if (result.user) await activateUser(result.user);
 });
 
+$('#start-local-mode').addEventListener('click', activateLocalMode);
+
 $('#sign-up-button').addEventListener('click', async () => {
   if (!supabaseClient) {
     setAuthStatus('Najpierw skonfiguruj połączenie z Supabase.', true);
@@ -2180,6 +2286,15 @@ $('#sign-up-button').addEventListener('click', async () => {
 });
 
 async function signOut() {
+  if (localMode) {
+    localMode = false;
+    currentUser = null;
+    data = { decks: [] };
+    appShell.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+    setAuthStatus('Zapisane talie są zachowane w tej przeglądarce.', false);
+    return;
+  }
   if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
@@ -2191,8 +2306,10 @@ async function signOut() {
   authScreen.classList.remove('hidden');
   setAuthStatus('');
   currentUser = null;
+  localMode = false;
   activatingUserId = null;
   data = { decks: [] };
+  $('#offline-indicator').classList.add('hidden');
 }
 
 $('#sign-out-button').addEventListener('click', signOut);
