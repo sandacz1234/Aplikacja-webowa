@@ -1,6 +1,6 @@
 # Fiszki
 
-Responsywna aplikacja do nauki słówek, tworzenia talii i sprawdzianów. Sekcja „Czasy angielskie” obejmuje 12 standardowych czasów, rozbudowaną teorię zastosowania i budowy zdań twierdzących, przeczących oraz pytań, wskazówki dotyczące typowych błędów i porównania podobnych konstrukcji. Każdy czas zawiera po 10 różnych ćwiczeń na każdym poziomie CEFR od A1 do C2 (60 zadań na czas). Zadania wybiera się w obrębie strony, bez jej przeładowywania. Sprawdzian oferuje pięć rodzajów pytań: wpisywanie odpowiedzi, uzupełnianie liter, wybór A–D, prawda/fałsz i tłumaczenie w odwrotnym kierunku. Każda zaznaczona forma pojawia się co najmniej raz; przy większej liczbie form niż wybranych fiszek niektóre fiszki są używane ponownie. Logowanie i synchronizacja danych działają przez Supabase, a zdjęcia słówek można rozpoznawać przez Google Cloud Vision.
+Responsywna aplikacja do nauki słówek, tworzenia talii i sprawdzianów. Sekcja „Czasy angielskie” obejmuje 12 standardowych czasów, rozbudowaną teorię zastosowania i budowy zdań twierdzących, przeczących oraz pytań, wskazówki dotyczące typowych błędów i porównania podobnych konstrukcji. Każdy czas zawiera po 10 różnych ćwiczeń na każdym poziomie CEFR od A1 do C2 (60 zadań na czas). Zadania wybiera się w obrębie strony, bez jej przeładowywania. Sprawdzian oferuje pięć rodzajów pytań: wpisywanie odpowiedzi, uzupełnianie liter, wybór A–D, prawda/fałsz i tłumaczenie w odwrotnym kierunku. Każda zaznaczona forma pojawia się co najmniej raz; przy większej liczbie form niż wybranych fiszek niektóre fiszki są używane ponownie. Logowanie i synchronizacja danych działają przez Supabase. Import zdjęć wykorzystuje Google Gemini do odczytu słówek i generowania tłumaczeń; wynik można poprawić przed zapisaniem.
 
 ## Publikacja na GitHub Pages
 
@@ -17,11 +17,11 @@ Po włączeniu GitHub Pages strona będzie dostępna pod adresem:https://sandacz
 5. W **Supabase → Authentication → URL Configuration** dodaj adres GitHub Pages jako **Site URL** i do **Redirect URLs**.
 6. Wypchnij zmiany na `main` lub `master`. Adres strony znajdziesz w **Settings → Pages**.
 
-`config.js` w repozytorium jest pustym szablonem. Workflow tworzy właściwą konfigurację w artefakcie wdrożeniowym ze zmiennych repozytorium. Bez tych zmiennych strona nadal się publikuje i wyświetla ekran logowania, ale logowanie i tworzenie kont będą dostępne dopiero po jednorazowej konfiguracji Supabase przez właściciela. Użytkownicy nie wpisują własnych danych Supabase. Nie umieszczaj w aplikacji ani zmiennych GitHub Actions klucza `service_role` lub klucza Google Vision. Publiczny klucz Supabase jest przeznaczony do aplikacji przeglądarkowej; dostęp do danych ograniczają polityki RLS.
+`config.js` w repozytorium jest pustym szablonem. Workflow tworzy właściwą konfigurację w artefakcie wdrożeniowym ze zmiennych repozytorium. Bez tych zmiennych strona nadal się publikuje i wyświetla ekran logowania, ale logowanie i tworzenie kont będą dostępne dopiero po jednorazowej konfiguracji Supabase przez właściciela. Użytkownicy nie wpisują własnych danych Supabase. Nie umieszczaj w aplikacji ani zmiennych GitHub Actions klucza `service_role` ani prywatnego klucza Google Gemini/Vision. Publiczny klucz Supabase jest przeznaczony do aplikacji przeglądarkowej; dostęp do danych ograniczają polityki RLS.
 
-## Rozpoznawanie zdjęć
+## Fiszki ze zdjęcia z pomocą AI
 
-Aby włączyć OCR, wykonaj instrukcje w `SETUP.md`. Klucz Google Vision przechowuj wyłącznie jako sekret funkcji Supabase.
+Aby włączyć analizę zdjęć przez AI, wykonaj instrukcje w `SETUP.md`. Klucz Gemini przechowuj wyłącznie jako sekret funkcji Supabase.
 
 ## Uruchomienie lokalne
 

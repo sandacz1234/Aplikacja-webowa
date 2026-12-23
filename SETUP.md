@@ -14,9 +14,9 @@ Aplikacja używa Supabase do logowania i przechowywania osobnych talii każdego 
 Adres Supabase i klucz publiczny są częścią publicznej konfiguracji strony — jest to oczekiwane dla aplikacji przeglądarkowej. Nie są kluczami administracyjnymi; prywatność danych zapewniają polityki RLS uruchamiane przez skrypt SQL.
 Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy pierwszym logowaniu możesz świadomie przenieść je na konto. Aplikacja nie przenosi ich bez potwierdzenia, ponieważ wcześniej nie były przypisane do użytkownika.
 
-## 2. Włącz import zdjęć
+## 2. Włącz fiszki ze zdjęcia z pomocą AI
 
-1. Włącz Google Cloud Vision API w projekcie Google Cloud i utwórz klucz API. Włącz rozliczenia/limity zgodnie z ustawieniami Google.
+1. Utwórz klucz Gemini API w [Google AI Studio](https://aistudio.google.com/apikey) i sprawdź limity usługi.
 2. Zainstaluj [Supabase CLI](https://supabase.com/docs/guides/cli), zaloguj się i połącz folder z projektem:
 
    ```powershell
@@ -24,14 +24,16 @@ Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy
    supabase link --project-ref twoj-project-ref
    ```
 
-3. W folderze projektu ustaw sekret i opublikuj funkcję:
+3. W folderze projektu ustaw klucz jako sekret i opublikuj funkcję:
 
    ```powershell
-   supabase secrets set GOOGLE_VISION_API_KEY=twoj_klucz_google
+   supabase secrets set GOOGLE_GEMINI_API_KEY=twoj_klucz_gemini
    supabase functions deploy recognize-flashcards
    ```
 
-Klucz Google ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki. Użytkownik wybiera zdjęcie, a przed zapisaniem może poprawić każdą rozpoznaną parę słówek.
+Zdjęcie jest wysyłane z przeglądarki do funkcji Supabase, a następnie do Google Gemini. Model odczytuje słówka, dopasowuje pary i tłumaczy je na angielski. Użytkownik zawsze może poprawić lub usunąć wynik przed zapisaniem fiszek. Klucz Gemini ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki.
+
+Dotychczasowy Google Cloud Vision może pozostać skonfigurowany jako awaryjny tryb OCR, gdy nie ustawiono klucza Gemini. W tym trybie aplikacja odczytuje tekst ze zdjęcia, ale nie generuje tłumaczeń.
 
 ## Dane i limity
 

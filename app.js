@@ -519,6 +519,7 @@ let supabaseClient = null;
 let currentUser = null;
 let activatingUserId = null;
 let photoTargetDeckId = null;
+let photoPreviewUrl = null;
 let activeDeckId = null;
 let editingDeckId = null;
 let editingCardId = null;
@@ -1898,9 +1899,13 @@ async function importData(file) {
 
 function openPhotoDialog(deckId = null) {
   photoTargetDeckId = deckId;
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl = null;
   $('#photo-form').reset();
   $('#photo-status').textContent = '';
   $('#photo-status').classList.remove('error');
+  $('#photo-image-preview').classList.add('hidden');
+  $('#photo-image').removeAttribute('src');
   $('#photo-preview').classList.add('hidden');
   $('#photo-pairs').innerHTML = '';
   $('#save-photo-cards').classList.add('hidden');
@@ -1913,6 +1918,28 @@ function openPhotoDialog(deckId = null) {
     setPhotoStatus(deck ? `Rozpoznane fiszki zostaną dodane do talii „${deck.name}”.` : '');
   }
   $('#photo-dialog').showModal();
+}
+
+function previewSelectedPhoto() {
+  const file = $('#photo-file').files[0];
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl = null;
+  if (!file) {
+    $('#photo-image-preview').classList.add('hidden');
+    $('#photo-image').removeAttribute('src');
+    return;
+  }
+  if (!file.type.startsWith('image/')) {
+    setPhotoStatus('Wybierz plik graficzny.', true);
+    $('#photo-image-preview').classList.add('hidden');
+    return;
+  }
+  photoPreviewUrl = URL.createObjectURL(file);
+  $('#photo-image').src = photoPreviewUrl;
+  $('#photo-image-preview').classList.remove('hidden');
+  $('#photo-preview').classList.add('hidden');
+  $('#save-photo-cards').classList.add('hidden');
+  setPhotoStatus('Zdjęcie jest gotowe. Odczytaj słówka i wygeneruj tłumaczenia.');
 }
 
 async function preparePhoto(file) {
@@ -1990,13 +2017,13 @@ async function recognizePhoto() {
   }
   const button = $('#recognize-photo');
   setBusy(button, true, 'Rozpoznaję…');
-  setPhotoStatus('Przygotowuję zdjęcie i wysyłam je do Google Cloud Vision…');
+  setPhotoStatus('Przygotowuję zdjęcie. AI odczytuje słówka i tworzy tłumaczenia…');
   $('#photo-preview').classList.add('hidden');
   $('#save-photo-cards').classList.add('hidden');
   try {
     const image = await preparePhoto(file);
     const { data: result, error } = await supabaseClient.functions.invoke('recognize-flashcards', {
-      body: { image }
+      body: { image, firstLanguage: $('#photo-first-language').value }
     });
     if (error) {
       let details = error.message;
@@ -2011,10 +2038,22 @@ async function recognizePhoto() {
       }
       throw new Error(details || 'Nie udało się rozpoznać zdjęcia.');
     }
-    if (!result || typeof result.text !== 'string') throw new Error('Usługa nie zwróciła rozpoznanego tekstu.');
-    let pairs = parseRecognizedPairs(result.text);
-    if ($('#photo-first-language').value === 'english') {
-      pairs = pairs.map(([first, second]) => [second, first]);
+    if (!result) throw new Error('Usługa nie zwróciła rozpoznanych fiszek.');
+    let pairs;
+    if (Array.isArray(result.cards)) {
+      pairs = result.cards
+        .filter((card) => card && typeof card.polish === 'string' && typeof card.english === 'string')
+        .map((card) => [card.polish.trim(), card.english.trim()])
+        .filter(([polish, english]) => polish && english)
+        .slice(0, 100);
+      if (!pairs.length) throw new Error('AI nie znalazło czytelnych słówek. Spróbuj wyraźniejszego zdjęcia.');
+    } else if (typeof result.text === 'string') {
+      pairs = parseRecognizedPairs(result.text);
+      if ($('#photo-first-language').value === 'english') {
+        pairs = pairs.map(([first, second]) => [second, first]);
+      }
+    } else {
+      throw new Error('Usługa nie zwróciła prawidłowych fiszek.');
     }
     $('#photo-pairs').innerHTML = '';
     pairs.forEach(([front, back]) => addPhotoPair(front, back));
@@ -2025,8 +2064,9 @@ async function recognizePhoto() {
     if (!photoTargetDeckId && !$('#photo-deck-name').value.trim()) {
       $('#photo-deck-name').value = filename.slice(0, 50) || 'Nowe słówka';
     }
+    const recognizedMode = result.mode === 'ocr' ? 'Tryb OCR: ' : 'AI: ';
     setPhotoStatus(pairs.length
-      ? `Rozpoznano ${pairs.length} ${pluralize(pairs.length, 'parę', 'pary', 'par')} słówek. Sprawdź i popraw wynik przed zapisem.`
+      ? `${recognizedMode}przygotowano ${pairs.length} ${pluralize(pairs.length, 'fiszkę', 'fiszki', 'fiszek')}. Sprawdź i popraw wynik przed zapisem.`
       : 'Odczytano tekst, ale nie udało się automatycznie rozdzielić go na pary. Uzupełnij wiersze ręcznie.');
   } catch (error) {
     console.error('Nie udało się rozpoznać zdjęcia:', error);
@@ -2251,6 +2291,7 @@ $('#import-button').addEventListener('click', () => $('#import-file').click());
 $('#import-file').addEventListener('change', (event) => importData(event.target.files[0]));
 $('#open-photo-import').addEventListener('click', () => openPhotoDialog());
 $('#deck-photo-import').addEventListener('click', () => openPhotoDialog(activeDeckId));
+$('#photo-file').addEventListener('change', previewSelectedPhoto);
 $('#recognize-photo').addEventListener('click', recognizePhoto);
 $('#add-photo-row').addEventListener('click', () => addPhotoPair());
 $('#save-photo-cards').addEventListener('click', savePhotoCards);

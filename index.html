@@ -317,20 +317,24 @@
   <dialog id="photo-dialog" class="modal photo-modal">
     <form id="photo-form" method="dialog">
       <div class="modal-header"><div><p class="eyebrow">ZE ZDJĘCIA DO FISZEK</p><h2>Rozpoznaj słówka</h2></div><button class="modal-close" type="button" data-close="photo-dialog" aria-label="Zamknij">×</button></div>
-      <p class="form-tip photo-notice">Zdjęcie zostanie wysłane do Google Cloud Vision przez zabezpieczoną funkcję Supabase. Wynik rozpoznawania sprawdzisz i poprawisz przed zapisaniem.</p>
+      <p class="form-tip photo-notice">Zdjęcie zostanie wysłane przez funkcję Supabase do Google Gemini, które odczyta słówka, dopasuje pary i przetłumaczy je na angielski. Przed zapisaniem możesz poprawić każdą fiszkę.</p>
       <label for="photo-file">Zdjęcie kartki ze słówkami</label>
       <input id="photo-file" type="file" accept="image/*" capture="environment" required>
-      <label for="photo-first-language">Język pierwszej kolumny na zdjęciu</label>
+      <div id="photo-image-preview" class="photo-image-preview hidden">
+        <img id="photo-image" alt="Podgląd wybranego zdjęcia słówek">
+        <p>Upewnij się, że słówka są ostre, dobrze oświetlone i mieszczą się w kadrze.</p>
+      </div>
+      <label for="photo-first-language">Główny język słówek na zdjęciu</label>
       <select id="photo-first-language"><option value="polish">Polski</option><option value="english">Angielski</option></select>
       <label for="photo-deck-name" id="photo-deck-name-label">Nazwa nowej talii</label>
       <input id="photo-deck-name" maxlength="50" placeholder="np. Angielski — nowe słówka">
-      <button class="button button-primary auth-submit" id="recognize-photo" type="button">Rozpoznaj tekst ze zdjęcia</button>
+      <button class="button button-primary auth-submit" id="recognize-photo" type="button">✦ Odczytaj i przetłumacz z AI</button>
       <p id="photo-status" class="photo-status" role="status" aria-live="polite"></p>
       <div id="photo-preview" class="photo-preview hidden">
         <div class="photo-preview-heading"><strong>Sprawdź i popraw rozpoznane fiszki</strong><button class="button button-light" type="button" id="add-photo-row">＋ Dodaj wiersz</button></div>
         <div class="photo-pairs-heading"><span>Polski / pytanie</span><span>Angielski / odpowiedź</span><span></span></div>
         <div id="photo-pairs"></div>
-        <p class="form-tip">Pola można edytować. Rozpoznany tekst może wymagać poprawek, zwłaszcza gdy słówka są zapisane w kolumnach.</p>
+        <p class="form-tip">Sprawdź tłumaczenia przed zapisem — AI może pomylić niewyraźny tekst albo kontekst. Możesz edytować, usuwać i dodawać wiersze.</p>
       </div>
       <div class="modal-actions"><button class="button button-light" type="button" data-close="photo-dialog">Anuluj</button><button class="button button-primary hidden" id="save-photo-cards" type="button">Zapisz talię i fiszki</button></div>
     </form>
