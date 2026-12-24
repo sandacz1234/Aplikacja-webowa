@@ -407,9 +407,9 @@ html, body { width: 100%; height: 100%; min-height: 100%; overflow: hidden; }
 .tense-heading h1, .tense-lesson-heading h1 { font-size: clamp(29px, 3.5vw, 39px); }
 .tense-intro { max-width: 620px; margin: 11px 0 0; color: #89918c; font-size: 12px; line-height: 1.8; }
 .tense-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
-.tense-card { min-width: 0; min-height: 134px; display: grid; grid-template-columns: minmax(88px, 35%) minmax(0, 1fr); overflow: hidden; padding: 0; border: 1px solid #ecefeb; border-radius: 7px; background: #fff; text-align: left; box-shadow: 0 3px 12px #25342b0c; transition: transform .18s, box-shadow .18s; }
+.tense-card { min-width: 0; min-height: 154px; display: grid; grid-template-columns: minmax(88px, 35%) minmax(0, 1fr); overflow: hidden; padding: 0; border: 1px solid #ecefeb; border-radius: 7px; background: #fff; text-align: left; box-shadow: 0 3px 12px #25342b0c; transition: transform .18s, box-shadow .18s; }
 .tense-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px #34453b18; }
-.tense-card-art { position: relative; display: grid; min-height: 134px; place-items: center; overflow: hidden; background: linear-gradient(145deg, #d9e8d9, #84a878); }
+.tense-card-art { position: relative; display: grid; min-height: 154px; place-items: center; overflow: hidden; background: linear-gradient(145deg, #d9e8d9, #84a878); }
 .tense-card-art::before, .tense-card-art::after { position: absolute; border: 1px solid #ffffff59; border-radius: 50%; content: ''; }
 .tense-card-art::before { width: 112px; height: 112px; transform: translate(17px, -20px); }
 .tense-card-art::after { width: 75px; height: 75px; transform: translate(-29px, 35px); background: #ffffff19; }
@@ -428,7 +428,7 @@ html, body { width: 100%; height: 100%; min-height: 100%; overflow: hidden; }
 .tense-card-art[data-tense="future-perfect-continuous"] { background: linear-gradient(145deg, #b4c5d5, #647f9a); }
 .tense-card-copy { display: flex; flex-direction: column; min-width: 0; padding: 12px 12px 9px; }
 .tense-card-copy > strong { min-height: 32px; color: #202a32; font: 700 12px/1.25 Manrope, sans-serif; }
-.tense-card-copy > small { display: none; }
+.tense-card-copy > small { display: block; margin-top: 4px; color: #6d7c73; font-size: 9px; line-height: 1.35; }
 .tense-card-metrics { display: flex; justify-content: space-between; gap: 5px; margin-top: auto; }
 .tense-card-metrics > span { display: grid; gap: 1px; color: #078ec2; text-align: center; }
 .tense-card-metrics strong { font: 500 18px/1.1 'DM Sans', sans-serif; }
@@ -438,6 +438,13 @@ html, body { width: 100%; height: 100%; min-height: 100%; overflow: hidden; }
 .tense-card-progress > span { display: block; height: 100%; border-radius: 3px; background: #078ec2; transition: width .25s; }
 .back-link { margin: 0 0 20px; }
 .tense-lesson-heading { margin: 2px 0 24px; }
+.tense-speech-practice { display: grid; gap: 12px; margin-bottom: 24px; padding: clamp(18px, 3vw, 26px); border: 1px solid #dcebe3; border-radius: 12px; background: linear-gradient(135deg, #fff, #f3f8f5); }
+.tense-speech-practice h2 { margin: 0 0 6px; color: #293a31; font-size: 20px; }
+.tense-speech-practice > div > p:last-child { margin: 0; color: #6f7a72; font-size: 11px; line-height: 1.6; }
+.tense-speech-practice textarea { width: 100%; resize: vertical; min-height: 82px; padding: 12px; border: 1px solid #dce5df; border-radius: 8px; outline: none; color: #28332d; font-size: 13px; line-height: 1.6; }
+.tense-speech-practice textarea:focus { border-color: #83ad98; box-shadow: 0 0 0 3px #dcece3; }
+.tense-speech-practice-actions { display: flex; align-items: center; gap: 12px; }
+.tense-speech-practice-actions p { margin: 0; color: #6f7a72; font-size: 10px; }
 .tense-tabs { display: flex; gap: 22px; border-bottom: 1px solid #e6ebe7; margin-bottom: 20px; }
 .tense-tab { position: relative; border: 0; background: transparent; padding: 0 2px 12px; color: #8a938d; font-size: 12px; font-weight: 600; }
 .tense-tab.active { color: var(--green); }
@@ -465,6 +472,9 @@ html, body { width: 100%; height: 100%; min-height: 100%; overflow: hidden; }
 .tense-inline-answer.answer-incorrect { border-color: #d76565; background: #fff2f2; }
 .tense-full-answer-line { display: block; margin-top: 7px; }
 .tense-full-answer { width: min(420px, 100%); }
+.tense-speech-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; padding: 6px 10px; border: 1px solid #d8e5e0; border-radius: 6px; background: #f7faf8; color: #357967; font-size: 10px; font-weight: 700; }
+.tense-speech-button:hover { border-color: #83ad98; background: #eef7f2; }
+.tense-speech-button span { font-size: 13px; }
 .tense-exercise-feedback { margin: 8px 0 0; padding: 7px 9px; border-radius: 4px; font-size: 10px; line-height: 1.6; }
 .tense-exercise-feedback.correct { background: #edf8f1; color: #286653; }
 .tense-exercise-feedback.incorrect { background: #fff0ef; color: #8b5840; }

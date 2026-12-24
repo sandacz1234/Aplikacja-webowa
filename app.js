@@ -237,6 +237,83 @@ const ENGLISH_TENSES = [
   }
 ];
 
+const TENSE_LANGUAGE_CONFIG = {
+  english: { name: 'Angielski', tenses: ENGLISH_TENSES, artLabel: 'ENGLISH TENSES', locale: 'en-US' },
+  spanish: { name: 'Hiszpański', tenses: SPANISH_TENSES, artLabel: 'SPANISH TENSES', locale: 'es-ES' },
+  german: { name: 'Niemiecki', tenses: GERMAN_TENSES, artLabel: 'GERMAN TENSES', locale: 'de-DE' },
+  french: { name: 'Francuski', tenses: FRENCH_TENSES, artLabel: 'FRENCH TENSES', locale: 'fr-FR' }
+};
+
+function getActiveTenses() {
+  return TENSE_LANGUAGE_CONFIG[activeTenseLanguage]?.tenses || ENGLISH_TENSES;
+}
+
+function getTenseProgressKey(tenseId, exerciseIndex) {
+  return activeTenseLanguage === 'english'
+    ? `${tenseId}:${exerciseIndex}`
+    : `${activeTenseLanguage}:${tenseId}:${exerciseIndex}`;
+}
+
+function getSpeechVoice(locale) {
+  if (!('speechSynthesis' in window)) return null;
+  const normalizedLocale = locale.toLowerCase();
+  const voices = window.speechSynthesis.getVoices();
+  const normalizedVoiceLang = (voice) => voice.lang.toLowerCase().replace('_', '-');
+  return voices.find((voice) => normalizedVoiceLang(voice) === normalizedLocale && voice.localService)
+    || voices.find((voice) => normalizedVoiceLang(voice) === normalizedLocale)
+    || voices.find((voice) => normalizedVoiceLang(voice).startsWith(`${normalizedLocale.split('-')[0]}-`) && voice.localService)
+    || voices.find((voice) => normalizedVoiceLang(voice).startsWith(`${normalizedLocale.split('-')[0]}-`))
+    || null;
+}
+
+function speakTenseText(text) {
+  if (!text || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    showToast('Ta przeglądarka nie obsługuje odtwarzania wymowy.');
+    return;
+  }
+
+  function speakCustomTenseText() {
+    const input = $('#tense-custom-speech-text');
+    const status = $('#tense-custom-speech-status');
+    const text = input.value.trim();
+    if (!text) {
+      status.textContent = 'Wpisz zdanie, które chcesz usłyszeć.';
+      input.focus();
+      return;
+    }
+    status.textContent = `Odczytuję po ${TENSE_LANGUAGE_CONFIG[activeTenseLanguage].name.toLowerCase()}…`;
+    speakTenseText(text);
+  }
+  const locale = TENSE_LANGUAGE_CONFIG[activeTenseLanguage].locale;
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  utterance.lang = locale;
+  utterance.rate = 0.78;
+  utterance.pitch = 1;
+  const voice = getSpeechVoice(locale);
+  if (voice) utterance.voice = voice;
+  utterance.onerror = (event) => {
+    if (event.error !== 'canceled' && event.error !== 'interrupted') {
+      showToast('Nie udało się odtworzyć wymowy.');
+    }
+  };
+  try {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    showToast('Nie udało się odtworzyć wymowy.');
+  }
+}
+
+function speakTenseAnswer(exerciseIndex) {
+  const tense = getActiveTenses().find((item) => item.id === activeTenseId);
+  const exercise = tense?.exercises[exerciseIndex];
+  if (!exercise?.answers?.[0]) {
+    showToast('Brak poprawnej odpowiedzi do odtworzenia.');
+    return;
+  }
+  speakTenseText(exercise.answers[0]);
+}
+
 const DETAILED_TENSE_THEORY = {
   'present-simple': [
     { title: 'Jak rozpoznać ten czas?', text: 'Present Simple opisuje rutynę, fakty, upodobania i rozkłady. Nie przedstawia czynności trwającej właśnie teraz: I walk to work every day; The train leaves at six.' },
@@ -560,6 +637,7 @@ const englishTensesView = $('#english-tenses-view');
 const authScreen = $('#auth-screen');
 const appShell = $('#app-shell');
 let activeTenseId = null;
+let activeTenseLanguage = 'english';
 let activeTenseLevel = TENSE_LEVEL_ORDER[0];
 let activeTenseExerciseFilter = null;
 const TENSE_PROGRESS_KEY = 'szandfiszki-tense-progress';
@@ -1139,17 +1217,25 @@ function renderCards(deck) {
 }
 
 function renderTenseCatalog() {
-  const totalExercises = ENGLISH_TENSES.reduce((sum, tense) => sum + tense.exercises.length, 0);
-  const completedCount = [...completedTenseExercises].filter((key) => {
-    const [tenseId] = key.split(':');
-    return ENGLISH_TENSES.some((tense) => tense.id === tenseId);
-  }).length;
+  const tenses = getActiveTenses();
+  const language = TENSE_LANGUAGE_CONFIG[activeTenseLanguage];
+  const totalExercises = tenses.reduce((sum, tense) => sum + tense.exercises.length, 0);
+  const totalSets = tenses.reduce((sum, tense) => sum
+    + TENSE_LEVEL_ORDER.filter((level) => tense.exercises.some((exercise) => exercise.level === level)).length, 0);
+  const completedCount = tenses.reduce((sum, tense) => sum
+    + tense.exercises.filter((_, exerciseIndex) =>
+      completedTenseExercises.has(getTenseProgressKey(tense.id, exerciseIndex))).length, 0);
   const progressPercent = totalExercises ? Math.round((completedCount / totalExercises) * 100) : 0;
+  $('#tense-language-intro').textContent = `${language.name}: wybierz temat, poznaj budowę i przećwicz go na zadaniach z poziomami A1–C2.`;
+  $('#tense-overview-language').textContent = language.artLabel;
+  $('#tense-overview-count').textContent = String(totalSets);
+  $('#tense-overview-exercises').textContent = String(totalExercises);
   $('#tense-progress-icon').textContent = `${progressPercent}%`;
   $('#tense-progress-copy').textContent = `${completedCount} ukończonych zadań`;
 
-  $('#tense-grid').innerHTML = ENGLISH_TENSES.map((tense, index) => {
-    const tenseDone = tense.exercises.filter((_, exerciseIndex) => completedTenseExercises.has(`${tense.id}:${exerciseIndex}`)).length;
+  $('#tense-grid').innerHTML = tenses.map((tense, index) => {
+    const tenseDone = tense.exercises.filter((_, exerciseIndex) =>
+      completedTenseExercises.has(getTenseProgressKey(tense.id, exerciseIndex))).length;
     const tensePercent = tense.exercises.length ? Math.round((tenseDone / tense.exercises.length) * 100) : 0;
     const tenseFamily = tense.id.startsWith('present') ? 'present' : tense.id.startsWith('past') ? 'past' : 'future';
     const setCount = TENSE_LEVEL_ORDER.filter((level) => tense.exercises.some((exercise) => exercise.level === level)).length;
@@ -1158,7 +1244,7 @@ function renderTenseCatalog() {
         <span class="tense-card-art" data-tense="${tense.id}" aria-hidden="true"><span>${TENSE_ART_MARKS[index]}</span></span>
         <span class="tense-card-copy">
           <strong>${escapeHtml(tense.name)}</strong>
-          <small>${escapeHtml(tense.short)}</small>
+          <small class="tense-card-translation">${escapeHtml(tense.short)}</small>
           <span class="tense-card-metrics">
             <span><strong>${setCount}</strong><small>zestawów</small></span>
             <span><strong>${tense.exercises.length}</strong><small>przykładów</small></span>
@@ -1175,17 +1261,33 @@ function renderTenseCatalog() {
 }
 
 function openTense(tenseId, level = TENSE_LEVEL_ORDER[0], exerciseIndex = null) {
-  const tense = ENGLISH_TENSES.find((item) => item.id === tenseId);
+  const tense = getActiveTenses().find((item) => item.id === tenseId);
   if (!tense) return;
   activeTenseId = tense.id;
-  activeTenseLevel = TENSE_LEVEL_ORDER.includes(level) ? level : TENSE_LEVEL_ORDER[0];
+  activeTenseLevel = TENSE_LEVEL_ORDER.includes(level)
+    && tense.exercises.some((exercise) => exercise.level === level)
+    ? level
+    : tense.exercises[0].level;
   activeTenseExerciseFilter = Number.isInteger(exerciseIndex)
     && tense.exercises[exerciseIndex]?.level === activeTenseLevel ? exerciseIndex : null;
   $('#tense-catalog').classList.add('hidden');
   $('#tense-lesson').classList.remove('hidden');
   $('#tense-title').textContent = tense.name;
   $('#tense-summary').textContent = tense.summary;
-  const detailedSections = DETAILED_TENSE_THEORY[tense.id];
+  const language = TENSE_LANGUAGE_CONFIG[activeTenseLanguage];
+  $('#tense-speech-language').textContent =
+    `Wpisz zdanie po ${language.name.toLowerCase()} i naciśnij przycisk, aby usłyszeć jego wymowę.`;
+  $('#tense-custom-speech-text').placeholder =
+    activeTenseLanguage === 'english' ? 'Np. I am learning English every day.'
+      : activeTenseLanguage === 'spanish' ? 'Np. Estoy aprendiendo español cada día.'
+        : activeTenseLanguage === 'german' ? 'Np. Ich lerne jeden Tag Deutsch.'
+          : 'Np. J’apprends le français tous les jours.';
+  $('#tense-custom-speech-status').textContent = '';
+  const detailedSections = tense.detailed || DETAILED_TENSE_THEORY[tense.id] || [
+    { title: 'Najważniejsze zastosowanie', text: tense.theory.use },
+    { title: 'Budowa zdań', text: `${tense.theory.affirmative} ${tense.theory.negative} ${tense.theory.question}` },
+    { title: 'Typowe określenia', text: tense.theory.signals }
+  ];
   $('#tense-theory-content').innerHTML = `
     <section class="tense-theory-overview">
       <p class="eyebrow">ZASTOSOWANIE</p>
@@ -1222,10 +1324,13 @@ function openTense(tenseId, level = TENSE_LEVEL_ORDER[0], exerciseIndex = null) 
       <p class="eyebrow">PRZYKŁADY</p>
       <h2>Twierdzenie, przeczenie i pytanie</h2>
       <p>${escapeHtml(tense.theory.example)}</p>
+      <button class="tense-speech-button" type="button" data-speak-text="${escapeHtml(tense.theory.example)}">
+        <span aria-hidden="true">🔊</span> Posłuchaj przykładów
+      </button>
     </section>
   `;
   showView('english-tenses');
-  $('#breadcrumb-current').textContent = `Czasy angielskie / ${tense.name}`;
+  $('#breadcrumb-current').textContent = `Czasy / ${TENSE_LANGUAGE_CONFIG[activeTenseLanguage].name} / ${tense.name}`;
   selectTenseTab('exercises');
 }
 
@@ -1241,7 +1346,7 @@ function selectTenseTab(tab) {
 }
 
 function renderTenseExercises() {
-  const tense = ENGLISH_TENSES.find((item) => item.id === activeTenseId);
+  const tense = getActiveTenses().find((item) => item.id === activeTenseId);
   if (!tense) return;
   const levelExercises = tense.exercises.map((exercise, index) => ({ exercise, index }))
     .filter(({ exercise, index }) => exercise.level === activeTenseLevel
@@ -1278,6 +1383,9 @@ function renderTenseExercises() {
           <p class="tense-exercise-instruction">${escapeHtml(exercise.instruction)}</p>
           <p class="tense-exercise-prompt">${prompt}</p>
           ${answerLine}
+          <button class="tense-speech-button" type="button" data-speak-answer="${exerciseIndex}" aria-label="Posłuchaj poprawnej odpowiedzi do zadania ${questionIndex + 1}">
+            <span aria-hidden="true">🔊</span> Posłuchaj poprawnej odpowiedzi
+          </button>
           <div class="tense-exercise-feedback hidden" data-exercise-feedback="${exerciseIndex}" role="status" aria-live="polite"></div>
         </div>
       </article>
@@ -1317,7 +1425,7 @@ function getTenseAnswerVariants(exercise) {
 }
 
 function checkTenseExercise(exerciseIndex, allowEmpty = false) {
-  const tense = ENGLISH_TENSES.find((item) => item.id === activeTenseId);
+  const tense = getActiveTenses().find((item) => item.id === activeTenseId);
   if (!tense) return;
   const exercise = tense.exercises[exerciseIndex];
   const card = $('#tense-exercise-list').querySelector(`[data-exercise-index="${exerciseIndex}"]`);
@@ -1340,7 +1448,7 @@ function checkTenseExercise(exerciseIndex, allowEmpty = false) {
   const feedback = card.querySelector(`[data-exercise-feedback="${exerciseIndex}"]`);
   feedback.className = `tense-exercise-feedback ${isCorrect ? 'correct' : 'incorrect'}`;
   if (isCorrect) {
-    completedTenseExercises.add(`${tense.id}:${exerciseIndex}`);
+    completedTenseExercises.add(getTenseProgressKey(tense.id, exerciseIndex));
     saveTenseProgress();
     feedback.textContent = `Dobrze! ${exercise.tip}`;
   } else {
@@ -1351,7 +1459,7 @@ function checkTenseExercise(exerciseIndex, allowEmpty = false) {
 }
 
 function checkTenseLevel(level) {
-  const tense = ENGLISH_TENSES.find((item) => item.id === activeTenseId);
+  const tense = getActiveTenses().find((item) => item.id === activeTenseId);
   if (!tense || level !== activeTenseLevel) return;
   const exercises = tense.exercises.map((exercise, index) => ({ exercise, index }))
     .filter(({ exercise, index }) => exercise.level === level
@@ -1363,7 +1471,7 @@ function checkTenseLevel(level) {
 }
 
 function selectTenseLevel(level) {
-  const hasLevel = ENGLISH_TENSES.some((tense) => tense.id === activeTenseId
+  const hasLevel = getActiveTenses().some((tense) => tense.id === activeTenseId
     && tense.exercises.some((exercise) => exercise.level === level));
   if (!TENSE_LEVEL_ORDER.includes(level) || !hasLevel) return;
   activeTenseLevel = level;
@@ -1372,14 +1480,16 @@ function selectTenseLevel(level) {
 }
 
 function startMixedTenseQuiz() {
-  const tense = ENGLISH_TENSES[Math.floor(Math.random() * ENGLISH_TENSES.length)];
+  const tenses = getActiveTenses();
+  const tense = tenses[Math.floor(Math.random() * tenses.length)];
   const exerciseIndex = Math.floor(Math.random() * tense.exercises.length);
   openTense(tense.id, tense.exercises[exerciseIndex].level, exerciseIndex);
   selectTenseTab('exercises');
   $('#tense-exercise-list').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function showTenseCatalog() {
+function showTenseCatalog(language = 'english') {
+  activeTenseLanguage = TENSE_LANGUAGE_CONFIG[language] ? language : 'english';
   activeTenseId = null;
   $('#tense-lesson').classList.add('hidden');
   $('#tense-catalog').classList.remove('hidden');
@@ -1393,11 +1503,17 @@ function showView(name) {
   studyView.classList.toggle('hidden', name !== 'study');
   testView.classList.toggle('hidden', name !== 'test');
   englishTensesView.classList.toggle('hidden', name !== 'english-tenses');
-  document.querySelectorAll('.nav-link').forEach((link) => link.classList.toggle('active', link.dataset.view === (name === 'deck' ? 'home' : name === 'test' ? 'study' : name)));
+  const activeNavView = name === 'english-tenses'
+    ? (activeTenseLanguage === 'english' ? 'english-tenses' : activeTenseLanguage)
+    : name === 'deck' ? 'home' : name === 'test' ? 'study' : name;
+  document.querySelectorAll('.nav-link').forEach((link) =>
+    link.classList.toggle('active', link.dataset.view === activeNavView));
   if (name === 'home') $('#breadcrumb-current').textContent = 'Moje talie';
   if (name === 'study') $('#breadcrumb-current').textContent = 'Nauka';
   if (name === 'test') $('#breadcrumb-current').textContent = 'Sprawdzian';
-  if (name === 'english-tenses' && !activeTenseId) $('#breadcrumb-current').textContent = 'Czasy angielskie';
+  if (name === 'english-tenses' && !activeTenseId) {
+    $('#breadcrumb-current').textContent = `Czasy / ${TENSE_LANGUAGE_CONFIG[activeTenseLanguage].name}`;
+  }
   document.querySelector('.main-content').scrollTo({ top: 0, behavior: 'smooth' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2363,16 +2479,29 @@ document.querySelectorAll('.nav-link').forEach((link) => {
   link.addEventListener('click', () => {
     if (link.dataset.view === 'study') showStudySetup();
     else if (link.dataset.view === 'english-tenses') showTenseCatalog();
+    else if (['spanish', 'german', 'french'].includes(link.dataset.view)) {
+      showTenseCatalog(link.dataset.view);
+    }
     else showView('home');
   });
 });
-$('#back-to-tenses').addEventListener('click', showTenseCatalog);
+$('#back-to-tenses').addEventListener('click', () => showTenseCatalog(activeTenseLanguage));
 $('#start-mixed-tense').addEventListener('click', startMixedTenseQuiz);
 $('#tense-exercise-tab').addEventListener('click', () => selectTenseTab('exercises'));
 $('#tense-theory-tab').addEventListener('click', () => selectTenseTab('theory'));
+$('#tense-custom-speech-button').addEventListener('click', speakCustomTenseText);
 $('#tense-exercise-list').addEventListener('click', (event) => {
+  const speechButton = event.target.closest('[data-speak-answer]');
+  if (speechButton) {
+    speakTenseAnswer(Number(speechButton.dataset.speakAnswer));
+    return;
+  }
   const button = event.target.closest('[data-check-level]');
   if (button) checkTenseLevel(button.dataset.checkLevel);
+});
+$('#tense-theory-content').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-speak-text]');
+  if (button) speakTenseText(button.dataset.speakText);
 });
 $('#tense-exercise-links').addEventListener('click', (event) => {
   const button = event.target.closest('[data-select-level]');

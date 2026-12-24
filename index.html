@@ -53,7 +53,10 @@
       <nav class="main-nav" aria-label="Menu główne">
         <button class="nav-link active" data-view="home"><span class="nav-icon">⌂</span> Moje talie</button>
         <button class="nav-link" data-view="study"><span class="nav-icon">✳</span> Nauka</button>
-        <button class="nav-link" data-view="english-tenses"><span class="nav-icon">Aa</span> Czasy angielskie</button>
+        <button class="nav-link" data-view="english-tenses"><span class="nav-icon">Aa</span> Angielski</button>
+        <button class="nav-link" data-view="spanish"><span class="nav-icon">Es</span> Hiszpański</button>
+        <button class="nav-link" data-view="german"><span class="nav-icon">De</span> Niemiecki</button>
+        <button class="nav-link" data-view="french"><span class="nav-icon">Fr</span> Francuski</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-note">
@@ -239,20 +242,20 @@
           <div class="tense-heading">
             <div>
               <p class="eyebrow">GRAMATYKA KROK PO KROKU</p>
-              <h1>Czasy angielskie<span class="heading-dot">.</span></h1>
-              <p class="tense-intro">Wybierz czas, poznaj jego budowę i przećwicz go na zadaniach z poziomami A1–C2.</p>
+              <h1>Czasy<span class="heading-dot">.</span></h1>
+              <p class="tense-intro" id="tense-language-intro">Wybierz czas, poznaj jego budowę i przećwicz go na zadaniach z poziomami A1–C2.</p>
             </div>
             <button class="button button-primary tense-mixed-button" id="start-mixed-tense" type="button"><span aria-hidden="true">✦</span> Mieszany quiz</button>
           </div>
           <section class="tense-overview" aria-label="Podsumowanie nauki czasów">
-            <div class="tense-overview-art" aria-hidden="true"><span>12</span><small>ENGLISH TENSES</small></div>
+            <div class="tense-overview-art" aria-hidden="true"><span>12</span><small id="tense-overview-language">ENGLISH TENSES</small></div>
             <div class="tense-overview-copy">
               <p class="eyebrow">JEDEN TEMAT, WIELE MOŻLIWOŚCI</p>
               <h2>Wybierz czas i zacznij ćwiczyć</h2>
               <p>12 czasów, sześć poziomów i krótkie zestawy z natychmiastowym sprawdzaniem odpowiedzi.</p>
               <div class="tense-overview-stats">
-                <span><strong>72</strong><small>zestawy</small></span>
-                <span><strong>720</strong><small>przykładów</small></span>
+                <span><strong id="tense-overview-count">72</strong><small>zestawy</small></span>
+                <span><strong id="tense-overview-exercises">720</strong><small>przykładów</small></span>
                 <span class="tense-overview-progress"><strong id="tense-progress-icon">0%</strong><small id="tense-progress-copy">0 ukończonych zadań</small></span>
               </div>
             </div>
@@ -266,6 +269,19 @@
             <h1 id="tense-title"></h1>
             <p id="tense-summary" class="tense-intro"></p>
           </div>
+          <section class="tense-speech-practice" aria-labelledby="tense-speech-practice-title">
+            <div>
+              <p class="eyebrow">WYMOWA NA ŻYCZENIE</p>
+              <h2 id="tense-speech-practice-title">Wpisz własne zdanie</h2>
+              <p id="tense-speech-language">Wpisz zdanie i naciśnij przycisk, aby usłyszeć jego wymowę.</p>
+            </div>
+            <label for="tense-custom-speech-text" class="sr-only">Tekst do odczytania</label>
+            <textarea id="tense-custom-speech-text" rows="3" maxlength="500" placeholder="Np. I am learning English every day."></textarea>
+            <div class="tense-speech-practice-actions">
+              <button class="button button-primary" id="tense-custom-speech-button" type="button"><span aria-hidden="true">🔊</span> Odczytaj na głos</button>
+              <p id="tense-custom-speech-status" role="status" aria-live="polite"></p>
+            </div>
+          </section>
           <div class="tense-tabs" role="tablist" aria-label="Materiały do wybranego czasu">
             <button class="tense-tab active" id="tense-exercise-tab" type="button" role="tab" aria-selected="true" aria-controls="tense-exercises">Ćwiczenia</button>
             <button class="tense-tab" id="tense-theory-tab" type="button" role="tab" aria-selected="false" aria-controls="tense-theory">Teoria</button>
@@ -359,6 +375,7 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="language-tenses.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
