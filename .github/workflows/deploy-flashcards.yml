@@ -98,4 +98,4 @@ jobs:
             echo "::error::Could not determine the Supabase project reference from SUPABASE_URL."
             exit 1
           fi
-          supabase functions deploy recognize-flashcards --project-ref "$project_ref"
+          supabase functions deploy recognize-flashcards --project-ref "$project_ref" --yes
