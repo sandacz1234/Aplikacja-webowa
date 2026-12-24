@@ -31,6 +31,8 @@ Jeżeli przeglądarka zawiera talie ze starszej, lokalnej wersji aplikacji, przy
    supabase functions deploy recognize-flashcards
    ```
 
+Funkcję można też wdrażać automatycznie z GitHuba. W **Settings → Secrets and variables → Actions → Secrets** dodaj `SUPABASE_ACCESS_TOKEN` (token dostępu utworzony w ustawieniach konta Supabase). Workflow wdrożeniowy użyje go do publikacji funkcji po wypchnięciu zmian lub po ręcznym uruchomieniu workflow. Nie umieszczaj tokenu w kodzie ani nie wysyłaj go w wiadomości.
+
 Zdjęcie jest wysyłane z przeglądarki do funkcji Supabase, a następnie do Google Gemini. W oknie importu wybierz polski, angielski lub oba języki: przy jednym AI tłumaczy słówka, a przy obu dopasowuje istniejące pary niezależnie od kolejności, np. `today-dzisiaj` i `dzisiaj-today`. Użytkownik zawsze może poprawić lub usunąć wynik przed zapisaniem fiszek. Klucz Gemini ustawiaj wyłącznie jako sekret funkcji — nigdy w `app.js`, pliku HTML ani ustawieniach przeglądarki.
 
 Dotychczasowy Google Cloud Vision może pozostać skonfigurowany jako awaryjny tryb OCR, gdy nie ustawiono klucza Gemini. W tym trybie aplikacja odczytuje tekst ze zdjęcia, ale nie generuje tłumaczeń.

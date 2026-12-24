@@ -2148,6 +2148,9 @@ async function recognizePhoto() {
       if (/rozpoznawanie zdjęć nie jest jeszcze skonfigurowane/i.test(details)) {
         details = 'AI nie jest jeszcze włączone. Właściciel aplikacji musi dodać klucz Google Gemini w Supabase i wdrożyć funkcję AI.';
       }
+      if (/failed to (?:send a request|fetch)|networkerror|load failed/i.test(details || '')) {
+        details = 'Nie można połączyć się z funkcją rozpoznawania zdjęć. Sprawdź, czy „recognize-flashcards” jest wdrożona w Supabase oraz czy działa połączenie internetowe.';
+      }
       throw new Error(details || 'Nie udało się rozpoznać zdjęcia.');
     }
     if (!result) throw new Error('Usługa nie zwróciła rozpoznanych fiszek.');
